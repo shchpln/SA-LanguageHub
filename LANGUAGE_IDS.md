@@ -3,8 +3,7 @@
 On GTA San Andreas 1.0 US Hoodlum (x86), integrations can read one byte from
 `CMenuManager::m_nPrefsLanguage` at `0xBA67CC` while the game is running.
 Codes describe the active language. The INI section ID identifies the
-specific translation pack. GTA saves the language code in `gta_sa.set`, and
-LanguageSwitcher saves the pack ID and the last stock code in its INI.
+specific translation pack. LanguageSwitcher saves the pack ID in its INI. GTA saves the last stock code in `gta_sa.set`.
 
 | Code | Language | Locale | INI name prefix |
 | ---: | --- | --- | --- |
@@ -39,15 +38,9 @@ Unregistered packs can set an unused private code. A malformed, reserved, or
 duplicate private value leaves that pack on the stock code. An invalid
 override of a registered code keeps its registered value.
 
-On startup, the ASI temporarily substitutes the saved stock code when
-GTA reads an extended code. Once the menu is ready, the ASI restores the
-pack selected in the INI or uses the first available pack matching the
-settings file code. If no pack matches, the stock language remains active.
+On startup, the ASI restores the selected pack from the INI after the menu is ready.
 
-Switch back to a stock language before removing the ASI. Unpatched Hoodlum
-expects a code from 0 to 4 in `gta_sa.set`. If a compatibility hook cannot
-be installed, the menu can still switch packs while retaining the stock code
-in memory and in the settings file.
+If a compatibility hook cannot be installed, the menu can still switch packs while retaining the stock code in memory and in the settings file.
 
 Registered codes identify languages independently of the glyph encodings
 supported by their individual GXT and font files.

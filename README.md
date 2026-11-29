@@ -10,7 +10,7 @@ This repository contains the source and an INI template. Supply the translation 
 
 - The ASI inserts rows into GTA's active menu table. The game draws the entries at its normal spacing and handles navigation.
 - When you select a pack, the game loads its GXT and the plugin applies the pack's metrics and textures to both stock font slots. Selecting a stock language restores the font set that was active before switching, including fonts supplied by another mod.
-- Changes take effect immediately. The plugin saves the active pack ID in the INI's `[Selection]` section and the language code in `gta_sa.set`. It restores the pack once the menu is initialized on the next launch.
+- Changes take effect immediately. The plugin saves the active pack ID in the INI's `[Selection]` section while `gta_sa.set` retains the last stock language. It restores the pack once the menu is initialized on the next launch.
 - The menu can hold up to six additional languages. The number of available rows depends on the Language screen layout.
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/b9ded1dd-ce17-4904-8ae1-4c209d31b8a3" />
@@ -37,11 +37,10 @@ These paths expect files from the **SanLTD** or **MSLK** translation. The row re
 
 ## Uninstall
 
-1. With the ASI still installed and enabled, select a stock language such as **English** or **Spanish** in **Options → Language**. GTA then writes a stock language code to `gta_sa.set`.
-2. Exit the game completely.
-3. Remove `LanguageSwitcher.asi`. You can also remove its INI and log, plus any language resources that were installed exclusively for this mod.
+1. Exit the game completely.
+2. Remove `LanguageSwitcher.asi`. You can also remove its INI and log, plus any language resources that were installed exclusively for this mod.
 
-If GTA fails to start after the ASI was removed, reinstall the ASI and select a stock language before removing it again. If that is unavailable, close GTA and rename the active `gta_sa.set` to `gta_sa.set.bak`. GTA will recreate its settings on the next launch. This resets game settings and controls. Save-game files are separate. The settings file usually lives in `Documents\GTA San Andreas User Files`, or in the location configured by a portable setup.
+If an older build saved a custom language code and GTA fails to start, close GTA and rename the active `gta_sa.set` to `gta_sa.set.bak`. GTA will recreate its settings on the next launch. This resets game settings and controls. Save-game files are separate. The settings file usually lives in `Documents\GTA San Andreas User Files`, or in the location configured by a portable setup.
 
 ## Add another language
 
@@ -74,7 +73,7 @@ FontTextureFile=models\fonts_pl.txd
 - **Registered languages** get their codes from the section ID prefix. For example, `LanguageId=5` is optional in both `[Language.Russian]` and `[Language.Russian.SanLTD]`. If specified, the value must match the [language code registry](LANGUAGE_IDS.md). Codes 15–63 are reserved for future assignments.
 - **64–127** are private codes for unregistered packs. Choose an unused code such as `LanguageId=64`. Without a valid code, the API returns `-1` for the active pack and GTA retains the stock preference value.
 
-With compatible hooks installed, the active code is exposed at `CMenuManager::m_nPrefsLanguage` (address `0xBA67CC` on 1.0 US Hoodlum) and saved to `gta_sa.set`. The last stock code is kept in the INI as a fallback during startup.
+With compatible hooks installed, the active code is exposed at `CMenuManager::m_nPrefsLanguage` (address `0xBA67CC` on 1.0 US Hoodlum) while the settings file uses the last stock code.
 
 You can reorder the INI sections freely. If you rename a pack ID, select the language again in the game.
 

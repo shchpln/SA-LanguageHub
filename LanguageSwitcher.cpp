@@ -32,8 +32,6 @@ std::ofstream logFile;
 std::vector<Language> languages;
 Language* active = nullptr;
 char stockLanguage = 0;
-char savedStockLanguage = 0;
-int savedGameLanguage = -1;
 uintptr_t mainGxtOpen = 0;
 uintptr_t missionGxtOpen = 0;
 FontPair originalMetrics{};
@@ -223,7 +221,7 @@ void ReadLanguages() {
     }
 }
 
-void SwitchTo(Language* language, bool saveSettings = false) {
+void SwitchTo(Language* language) {
     if (active == language) return;
     // On first activation save the live atlas and metrics, including Mod Loader overrides.
     if (!active) {
@@ -255,17 +253,13 @@ void SwitchTo(Language* language, bool saveSettings = false) {
     if (missionName[0]) TheText.LoadMissionTable(missionName);
     const auto selection = language ? fs::path(language->id).wstring() : std::wstring{};
     WritePrivateProfileStringW(L"Selection", L"Language", selection.c_str(), ini.c_str());
-    if (language && publishLanguageCodes) {
-        // Save a stock fallback before allowing the game's own settings writer
-        // to persist an extended language code in gta_sa.set.
-        const auto fallback = std::to_wstring(stockLanguage);
-        if (WritePrivateProfileStringW(L"Selection", L"StockLanguage", fallback.c_str(), ini.c_str())) {
-            if (saveSettings || savedGameLanguage != FrontEndMenuManager.m_nPrefsLanguage)
-                FrontEndMenuManager.SaveSettings();
-        } else if (logFile) {
-            logFile << "Could not save stock language fallback." << std::endl;
-        }
-    }
+}
+
+// At Hoodlum 0x57C7E7 SaveSettings writes only the preference byte through
+// CFileMgr::Write. Substitute the stock byte without changing live memory.
+int __cdecl WriteStockLanguage(void* file, char* value, int size) {
+    auto write = reinterpret_cast<int(__cdecl*)(void*, char*, int)>(0x538970);
+    return write(file, active && size == 1 ? &stockLanguage : value, size);
 }
 
 // These Hoodlum readers originally load m_nPrefsLanguage into EAX. GTA's
@@ -299,23 +293,6 @@ __declspec(naked) void ReadScriptStockLanguage() {
         popfd
         ret
     }
-}
-
-// LoadSettings can request a stock GXT before the renderer and language TXDs
-// are ready. Stash the saved code and supply a valid stock preference meanwhile.
-int __cdecl ReadSavedLanguage(void* file, char* value, int size) {
-    auto read = reinterpret_cast<int(__cdecl*)(void*, char*, int)>(0x538950);
-    const auto count = read(file, value, size);
-    if (count == 1 && size == 1) {
-        savedGameLanguage = static_cast<unsigned char>(*value);
-        if (savedGameLanguage > 4) {
-            *value = savedStockLanguage;
-            if (logFile) logFile << "Settings language code " << savedGameLanguage
-                                 << "; using stock code " << static_cast<int>(savedStockLanguage)
-                                 << " until the menu initializes." << std::endl;
-        }
-    }
-    return count;
 }
 
 // Both main and mission GXT opens call CFileMgr::OpenFile in the verified Hoodlum executable.
@@ -361,23 +338,16 @@ const char* __fastcall GetText(CText* text, void*, const char* key) {
 }
 
 void __fastcall ProcessOptions(CMenuManager* menu, void*, char input, char* exit, char enter) {
-    bool returningToStock = false;
     if (initialized && firstCustom && menu->m_nCurrentMenuPage == languagePage && enter) {
         const auto index = menu->m_nCurrentMenuEntry;
         if (index >= firstCustom && static_cast<size_t>(index - firstCustom) < languages.size()) {
-            SwitchTo(&languages[index - firstCustom], true);
+            SwitchTo(&languages[index - firstCustom]);
             return;
         }
-        if (index >= 0 && index < firstCustom && active) {
-            returningToStock = publishLanguageCodes;
-            SwitchTo(nullptr);
-        }
+        if (index >= 0 && index < firstCustom && active) SwitchTo(nullptr);
     }
     auto process = reinterpret_cast<void(__thiscall*)(CMenuManager*, char, char*, char)>(0x576FE0);
     process(menu, input, exit, enter);
-    // GTA may skip its settings write when the restored stock code already
-    // equals the selected language. Replace the previous custom byte anyway.
-    if (returningToStock) menu->SaveSettings();
 }
 
 CMenuScreen* FindLanguageScreen() {
@@ -488,16 +458,6 @@ void InitializeMenu() {
             return;
         }
     }
-    // If the INI lost its pack ID, restore the first installed pack with
-    // the saved language code. Variants share a code but have distinct IDs.
-    if (publishLanguageCodes && savedGameLanguage >= 5 && savedGameLanguage <= 127) {
-        for (auto& lang : languages) {
-            if (lang.languageCode == savedGameLanguage) {
-                SwitchTo(&lang);
-                return;
-            }
-        }
-    }
 }
 
 void __fastcall DrawMenu(CMenuManager* menu, void*) {
@@ -573,7 +533,7 @@ bool ApplyHooks(std::span<const Patch> patches) {
     return writable == std::size(patches);
 }
 
-bool InstallHooks(bool settingsReaderAvailable) {
+bool InstallHooks() {
     // Addresses and call targets verified with dumpbin against the workspace Hoodlum executable.
     const Patch menuPatches[] = {
         {0x6A0228, 0xE8, 0x538900, reinterpret_cast<uintptr_t>(&OpenMainGxt), &mainGxtOpen},
@@ -587,10 +547,10 @@ bool InstallHooks(bool settingsReaderAvailable) {
         {0x57FE2F, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)}
     };
     if (!ApplyHooks(menuPatches)) return false;
-    if (!settingsReaderAvailable
-        || std::ranges::none_of(languages, [](const Language& lang) { return lang.languageCode != 0; }))
+    if (std::ranges::none_of(languages, [](const Language& lang) { return lang.languageCode != 0; }))
         return true;
     const Patch languagePatches[] = {
+        {0x57C7E7, 0xE8, 0x538970, reinterpret_cast<uintptr_t>(&WriteStockLanguage)},
         {0x6A01C8, 0xE8, 0, reinterpret_cast<uintptr_t>(&ReadStockLanguage)},
         {0x69FCEB, 0xE8, 0, reinterpret_cast<uintptr_t>(&ReadStockLanguage)},
         {0x7193A0, 0xE8, 0, reinterpret_cast<uintptr_t>(&ReadStockLanguage)},
@@ -642,19 +602,9 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
             return TRUE;
         }
         supportedGame = true;
-        const auto fallback = GetPrivateProfileIntW(L"Selection", L"StockLanguage", 0, ini.c_str());
-        savedStockLanguage = fallback <= 4 ? static_cast<char>(fallback) : 0;
-        // Install the reader even if the switcher is disabled or its pack was
-        // removed, so a previously saved custom code remains safe to read.
-        const Patch settingsRead[] = {
-            {0x57CABB, 0xE8, 0x538950, reinterpret_cast<uintptr_t>(&ReadSavedLanguage)}
-        };
-        const bool settingsReaderAvailable = ApplyHooks(settingsRead);
-        if (!settingsReaderAvailable && logFile)
-            logFile << "Cannot preserve extended language codes in gta_sa.set." << std::endl;
         if (Read(L"General", L"Enabled", L"1") == L"0") return TRUE;
         ReadLanguages();
-        if (!languages.empty() && !InstallHooks(settingsReaderAvailable) && logFile)
+        if (!languages.empty() && !InstallHooks() && logFile)
             logFile << "Menu hook installation failed." << std::endl;
     } catch (...) {
         if (logFile) logFile << "Initialization failed." << std::endl;

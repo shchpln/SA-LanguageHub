@@ -13,7 +13,7 @@ This repository contains the source and an INI template. Supply the translation 
 - Changes take effect immediately. The plugin saves the active pack ID in the INI's `[Selection]` section while `gta_sa.set` retains the last stock language. It restores the pack once the menu is initialized on the next launch.
 - The menu can hold up to six additional languages. The number of available rows depends on the Language screen layout.
 
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/b9ded1dd-ce17-4904-8ae1-4c209d31b8a3" />
+<img width="1919" height="1038" alt="image" src="https://github.com/user-attachments/assets/dbe45c04-a188-41a0-8ac5-7ef24ab3996d" />
 
 ## Install
 

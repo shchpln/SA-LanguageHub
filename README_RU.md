@@ -13,7 +13,8 @@
 - Выбор вступает в силу сразу. ID пакета сохраняется в разделе `[Selection]` файла `LanguageSwitcher.ini`, а в `gta_sa.set` остаётся последний штатный язык. При следующем запуске плагин применяет сохранённый пакет после инициализации меню.
 - В меню помещается до шести дополнительных языков. Количество доступных строк зависит от разметки экрана Language.
 
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/b9ded1dd-ce17-4904-8ae1-4c209d31b8a3" />
+<img width="1917" height="1006" alt="image" src="https://github.com/user-attachments/assets/b2e369b8-139b-4758-9cf1-e4a5d3fa878c" />
+<img width="1919" height="978" alt="image" src="https://github.com/user-attachments/assets/9c51a579-32df-4e8b-9fea-fbdd060480c4" />
 
 ## Установка
 

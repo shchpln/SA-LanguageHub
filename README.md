@@ -2,7 +2,7 @@
 
 English · [Русский](README_RU.md)
 
-**SA-LanguageSwitcher** adds language packs to the native **Options → Language** menu in GTA San Andreas 1.0 US Hoodlum. Keep English and Spanish available alongside Russian or another translation. Each pack specifies its own text file, font metrics, and textures.
+**SA-LanguageSwitcher** unlocks the built-in French, German, and Italian languages by default in the native **Options → Language** menu of the GTA San Andreas 1.0 US Hoodlum executable. The menu also supports custom language packs such as Russian. Each pack specifies its own text file, font metrics, and textures.
 
 This repository contains the source and an INI template. Supply the translation and fonts separately.
 

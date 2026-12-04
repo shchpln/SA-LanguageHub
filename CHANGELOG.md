@@ -5,6 +5,9 @@
 - Restore the saved language before processing gameplay when `0fastload` skips the frontend.
 - Add `UnlockStockLanguages=1` to show French, German, and Italian in the native language menu.
 - Use the same short codes in translated FXT filenames and `GetCurrentLanguageName()`, with distinct codes for Portuguese and Chinese variants.
+- Apply language-specific FXT strings to the frontend, including Mod Loader menu labels and help text. Missing keys use the existing text lookup.
+- Keep Mod Loader setting values visible when a custom language is active.
+- Apply localized FXT keys to SCM help text and standard script menus, including CLEO scripts that use those game commands.
 
 ## 1.0.1 — 2026-11-29
 

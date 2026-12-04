@@ -3,6 +3,8 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -15,6 +17,7 @@
 #include "GameVersion.h"
 #include "GxtValidation.h"
 #include "../LanguageIdentity.h"
+#include "../translations/LanguageFiles.h"
 
 namespace {
 namespace fs = std::filesystem;
@@ -36,6 +39,7 @@ char stockLanguage = 0;
 uintptr_t mainGxtOpen = 0;
 uintptr_t missionGxtOpen = 0;
 uintptr_t gameProcess = 0;
+uintptr_t menuStateText = 0;
 FontPair originalMetrics{};
 Textures originalTextures{};
 int firstCustom = 0;
@@ -245,6 +249,23 @@ __declspec(naked) void ReadStockLanguage() {
     }
 }
 
+// Hoodlum's state column rejects codes above four immediately after this read
+// at 0x579DEE. Mod Loader routes custom settings through the same branch.
+__declspec(naked) void ReadMenuStateLanguage() {
+    __asm {
+        pushfd
+        cmp dword ptr [active], 0
+        je readPreference
+        movsx eax, byte ptr [stockLanguage]
+        popfd
+        ret
+    readPreference:
+        movsx eax, byte ptr [ebp+84h]
+        popfd
+        ret
+    }
+}
+
 // Hoodlum's SCM opcode 09FB loads the preference into ECX at 0x47B4EC.
 // Stock shop scripts branch on codes 0–4 before creating their menu panels.
 // Give them the stock code while keeping the extended code visible to mods.
@@ -299,15 +320,157 @@ __declspec(naked) void* __cdecl OpenMissionGxt(const char*, const char*) {
     }
 }
 
-const char* __fastcall GetText(CText* text, void*, const char* key) {
+struct MenuTranslationFile {
+    std::string path;
+    uint32_t priority;
+};
+
+struct MenuTranslationScan {
+    std::string_view language;
+    std::vector<MenuTranslationFile> files;
+};
+
+void __cdecl CollectMenuTranslation(void* context, const char* language,
+                                    const char* path, uint64_t, uint32_t priority) {
+    auto& scan = *static_cast<MenuTranslationScan*>(context);
+    if (scan.language == language) scan.files.push_back({path, priority});
+}
+
+std::string UppercaseFxtKey(std::string_view key) {
+    std::string result(key);
+    for (auto& ch : result)
+        if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+    return result;
+}
+
+std::string EncodeFxtValue(std::string_view value, bool russianAtlas) {
+    const int length = static_cast<int>(value.size());
+    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), length, nullptr, 0);
+    if (count <= 0) return {};
+    std::wstring text(count, L'\0');
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), length, text.data(), count))
+        return {};
+    if (russianAtlas) {
+        // These letters have no dedicated glyph in one of the Russian menu fonts.
+        for (auto& ch : text) {
+            switch (ch) {
+                case L'Ё': ch = L'Е'; break;
+                case L'ё': ch = L'е'; break;
+                case L'Ъ': ch = L'ъ'; break;
+                case L'Ы': ch = L'ы'; break;
+                case L'Ь': ch = L'ь'; break;
+            }
+        }
+    }
+    return EncodeMenuLabel(text, russianAtlas);
+}
+
+const char* FindMenuTranslation(const char* key) {
+    const int code = active ? (active->languageCode ? active->languageCode : -1)
+                            : static_cast<unsigned char>(FrontEndMenuManager.m_nPrefsLanguage);
+    if (!key || code < 0 || code >= static_cast<int>(std::size(languageIdentities))) return nullptr;
+
+    const auto module = GetModuleHandleW(L"translations.dll");
+    if (!module) return nullptr;
+    const auto visit = reinterpret_cast<VisitLanguageFilesV1Fn>(GetProcAddress(module, "VisitLanguageFilesV1"));
+    if (!visit) return nullptr;
+
+    static HMODULE lastModule = nullptr;
+    static int lastCode = -1;
+    static uint64_t lastRevision = 0;
+    // GTA can retain a returned pointer across reloads. Intern text for the ASI's lifetime.
+    static std::set<std::string, std::less<>> textStorage;
+    static std::map<std::string, const char*, std::less<>> current;
+    const auto revision = visit(nullptr, nullptr);
+    if (module != lastModule || code != lastCode || revision != lastRevision) {
+        MenuTranslationScan scan{languageIdentities[code].filenameName};
+        visit(CollectMenuTranslation, &scan);
+        // The first valid value wins. Resolve equal priorities by file path.
+        std::ranges::sort(scan.files, [](const auto& a, const auto& b) {
+            return a.priority != b.priority ? a.priority > b.priority : a.path < b.path;
+        });
+        decltype(current) next;
+        for (const auto& file : scan.files) {
+            std::ifstream stream(file.path, std::ios::binary);
+            if (!stream) {
+                if (logFile) logFile << "Could not open menu FXT: " << file.path << std::endl;
+                continue;
+            }
+            std::string line;
+            bool first = true;
+            while (std::getline(stream, line)) {
+                std::string_view entry(line);
+                if (first && entry.starts_with("\xEF\xBB\xBF")) entry.remove_prefix(3);
+                first = false;
+                entry = entry.substr(0, entry.find('#'));
+                const auto start = entry.find_first_not_of(" \t\r");
+                if (start == std::string_view::npos) continue;
+                entry.remove_prefix(start);
+                const auto separator = entry.find_first_of(" \t");
+                if (separator == std::string_view::npos) continue;
+                auto label = UppercaseFxtKey(entry.substr(0, separator));
+                const auto valueStart = entry.find_first_not_of(" \t", separator);
+                if (valueStart == std::string_view::npos || next.contains(label)) continue;
+                const auto end = entry.find_last_not_of(" \t\r");
+                if (end < valueStart) continue;
+                const auto value = entry.substr(valueStart, end - valueStart + 1);
+                if (value == "DYNAMIC") continue;
+                auto encoded = EncodeFxtValue(value, active && code == 5);
+                if (!encoded.empty())
+                    next.emplace(std::move(label), textStorage.emplace(std::move(encoded)).first->c_str());
+            }
+        }
+        current.swap(next);
+        lastModule = module;
+        lastCode = code;
+        lastRevision = revision;
+        if (logFile) logFile << "Menu FXT " << languageIdentities[code].shortCode
+                             << ": " << current.size() << " translated keys" << std::endl;
+    }
+    if (auto match = current.find(UppercaseFxtKey(key)); match != current.end()) return match->second;
+    return nullptr;
+}
+
+const char* __fastcall GetTranslatedText(CText* text, void*, const char* key) {
+    try {
+        if (const auto* translated = FindMenuTranslation(key)) return translated;
+    } catch (...) {
+        if (logFile) logFile << "Menu FXT lookup failed." << std::endl;
+    }
+    using Getter = const char*(__thiscall*)(CText*, const char*);
+    return reinterpret_cast<Getter>(0x6A0050)(text, key);
+}
+
+const char* __fastcall GetText(CText* text, void* edx, const char* key) {
     if (key && key[0] == 'L' && key[1] == 'S') {
         for (const auto& lang : languages)
             if (lang.key == key) {
                 return active == &lang && !lang.nativeLabel.empty() ? lang.nativeLabel.c_str() : lang.label.c_str();
             }
     }
-    using Getter = const char*(__thiscall*)(CText*, const char*);
-    return reinterpret_cast<Getter>(0x6A0050)(text, key);
+    return GetTranslatedText(text, edx, key);
+}
+
+const char* __fastcall GetMenuStateText(CText* text, void* edx, const char* key) {
+    using Getter = const char*(__fastcall*)(CText*, void*, const char*);
+    const auto* result = reinterpret_cast<Getter>(menuStateText)(text, edx, key);
+    if (!result || !*result || menuStateText == 0x6A0050 || !key ||
+        std::strncmp(key, "FEL_", 4) != 0) return result;
+
+    // Mod Loader receives a placeholder here and generates the setting value.
+    // Only localize values that it resolves directly from its ON/OFF FXT keys.
+    try {
+        const auto getText = reinterpret_cast<Getter>(0x6A0050);
+        for (const auto* state : {"ML_ONN", "ML_OFF"}) {
+            if (result == getText(text, edx, state)) {
+                if (const auto* translated = FindMenuTranslation(state)) return translated;
+                break;
+            }
+        }
+    } catch (...) {
+        if (logFile) logFile << "Menu FXT state lookup failed." << std::endl;
+    }
+    return result;
 }
 
 void __fastcall ProcessOptions(CMenuManager* menu, void*, char input, char* exit, char enter) {
@@ -483,7 +646,7 @@ struct Patch {
     size_t Length() const { return target ? 5 : 7; }
 };
 
-bool ApplyHooks(std::span<const Patch> patches) {
+bool ApplyHooks(std::span<const Patch> patches, std::span<const unsigned char> expectedRead = {}) {
     for (const auto& patch : patches) {
         const auto* bytes = reinterpret_cast<const unsigned char*>(patch.site);
         if (patch.target) {
@@ -507,7 +670,8 @@ bool ApplyHooks(std::span<const Patch> patches) {
             if (bytes[0] != patch.opcode || actualTarget != patch.target) return false;
         } else {
             const unsigned char stockRead[] = {0x0F, 0xBE, patch.languageReadOperand, 0xCC, 0x67, 0xBA, 0x00};
-            if (memcmp(bytes, stockRead, sizeof stockRead) != 0) {
+            const auto expected = expectedRead.empty() ? std::span<const unsigned char>{stockRead} : expectedRead;
+            if (expected.size() != patch.Length() || memcmp(bytes, expected.data(), expected.size()) != 0) {
                 if (logFile) logFile << "Unexpected language read at 0x" << std::hex
                                      << patch.site << std::dec << std::endl;
                 return false;
@@ -599,6 +763,25 @@ bool InstallHooks() {
         {0x57FE2F, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)}
     };
     if (!ApplyHooks(menuPatches)) return false;
+    const Patch translationPatches[] = {
+        // Frontend text, state labels, and DisplayHelperText.
+        {0x579688, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)},
+        {0x579824, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)},
+        {0x579C38, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)},
+        {0x579C93, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)},
+        {0x57A161, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetMenuStateText), &menuStateText},
+        {0x57E2A5, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)},
+        // SCM help text and CMenuSystem::DisplayStandardMenu. Missing keys
+        // still enter the existing CText::Get chain, including CLEO's FXT lookup.
+        {0x48CB85, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)},
+        {0x5810BD, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)},
+        {0x581122, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)},
+        {0x581191, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)},
+        {0x58143E, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)}
+    };
+    for (const auto& patch : translationPatches)
+        if (!ApplyHooks(std::span{&patch, 1}) && logFile)
+            logFile << "FXT call site unavailable: 0x" << std::hex << patch.site << std::dec << std::endl;
     const Patch processPatch[] = {
         {0x53E981, 0xE8, 0x53BEE0, reinterpret_cast<uintptr_t>(&ProcessGame), &gameProcess}
     };
@@ -607,6 +790,14 @@ bool InstallHooks() {
     if (logFile) InstallTextTrace();
     if (std::ranges::none_of(languages, [](const Language& lang) { return lang.languageCode != 0; }))
         return true;
+    constexpr uintptr_t stateRead = 0x579DEE;
+    constexpr unsigned char stockStateRead[] = {0x0F, 0xBE, 0x85, 0x84, 0x00, 0x00, 0x00};
+    const Patch stateReadPatch[] = {
+        {stateRead, 0xE8, 0, reinterpret_cast<uintptr_t>(&ReadMenuStateLanguage)}
+    };
+    // ApplyHooks validates absolute preference reads by default. This site uses EBP.
+    if (!ApplyHooks(stateReadPatch, stockStateRead) && logFile)
+        logFile << "Stock language read for the menu state column unavailable." << std::endl;
     const Patch languagePatches[] = {
         {0x57C7E7, 0xE8, 0x538970, reinterpret_cast<uintptr_t>(&WriteStockLanguage)},
         {0x6A01C8, 0xE8, 0, reinterpret_cast<uintptr_t>(&ReadStockLanguage)},

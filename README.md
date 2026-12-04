@@ -94,6 +94,47 @@ Use the names of your own files. The GXT, DAT, and TXD must come from the same t
 
 Both packs expose the Russian language code `5`. The INI stores the exact pack ID, such as `Russian.SanLTD`, so the ASI can restore the selected translation. Use an ASCII label for additional Russian sections. Cyrillic `NativeMenuLabel` encoding currently applies to `[Language.Russian]`.
 
+## Translate mod text
+
+Install Mod Loader and place `translations.dll` in
+`modloader/.data/plugins/gta3/`. The DLL registers language-specific FXT
+files from active mods. When you select the matching language, LanguageSwitcher
+can replace keyed frontend strings such as page titles, option labels, switch
+values, and help text. The Mod Loader menu below is one example.
+
+1. Find the keys in the mod's original FXT. Keep each key and translate the
+   text after it. Preserve GTA formatting and control tags such as `~n~`.
+2. Save the result as a UTF-8 file named `<name>.<language>.fxt`. For example,
+   use `menu.ru.fxt` for Russian, `menu.ptb.fxt` for Brazilian Portuguese, or
+   `menu.zht.fxt` for Traditional Chinese. See the [language codes](LANGUAGE_IDS.md).
+3. Put the FXT in an active mod folder. You can distribute the translation
+   as a separate mod, for example at
+   `modloader/Modloader Russian Translation/text/menu.ru.fxt`. The `text`
+   subfolder is optional.
+
+An example for the Mod Loader menu:
+
+```text
+ML_FEO Настройки модов
+ML_F0EL Ведение журнала
+ML_H0E0 Включает или выключает это меню.~n~Требуется перезапуск игры.
+```
+
+You can translate only the keys you need. For other keys, the menu uses the
+existing game or mod text. If multiple active mods translate the same key,
+the translation from the mod with higher Mod Loader priority wins. Dynamic
+entries such as `DYNAMIC` can be omitted. Switching languages in the menu
+updates the active translations during the same game session.
+
+The FXT integration covers frontend lookups, SCM help text, and standard
+script menus, including CLEO mods that use those game commands. Keep the
+original CLEO FXT in `cleo_text` and put the language-specific FXT in a
+separate subfolder such as `translations`. The selected
+language's GXT supplies the base game text, including mission and gameplay
+strings. FXT values support printable ASCII and Russian Cyrillic with the
+Russian Localization Support font atlas. Accented letters and other scripts
+in FXT values require additional font encoding support.
+
 ## API for other mods
 
 The ASI exports `GetCurrentLanguageId()` and `GetCurrentLanguageName()`. See

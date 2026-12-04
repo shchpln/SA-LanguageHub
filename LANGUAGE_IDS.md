@@ -35,6 +35,12 @@ LanguageSwitcher to distinguish Brazilian Portuguese and the two Chinese scripts
 `pt` selects Portuguese (Portugal).
 The same short codes are returned by `GetCurrentLanguageName()`.
 
+With `translations.dll` installed, LanguageSwitcher reads UTF-8 FXT files
+from active Mod Loader packages for frontend text, SCM help, and standard
+script menus. The highest mod priority
+wins for each key. Missing keys use the existing game and Mod Loader text.
+Russian text uses the Russian Localization Support font encoding.
+
 Public assignments are stable. An integration should handle unknown codes and
 should avoid treating private codes as universal language identifiers.
 Values 128–255 are outside this contract because the original executable

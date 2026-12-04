@@ -101,20 +101,14 @@ The ASI exports `GetCurrentLanguageId()` and `GetCurrentLanguageName()`. See
 
 ## Compatibility and diagnostics
 
+Set `UnlockStockLanguages=1` under `[General]` to show French, German, and Italian in the native language menu. These options use the game's existing GXT files. The default is `1`. Set it to `0` to hide them.
+
 The target is **GTA San Andreas 1.0 US Hoodlum (x86)**. Without Mod Loader, the ASI uses the stock menu table. With Mod Loader 0.3.10, it finds the relocated table and preserves the existing GXT handling for stock languages. It applies to GTA's text and menus. SA-MP client chat and dialogs are outside its scope.
 
 Set `Enabled=0` under `[General]` to disable the switcher. `EnableLogging=1` creates a fresh `LanguageSwitcher.log` beside the ASI each session with the detected game version, resource errors, and hook addresses. The ASI leaves unsupported builds and incompatible hook sites unpatched.
 
 ## Build from source
 
-Install Visual Studio 2022 Build Tools with MSVC v143 x86 support and the Windows SDK. Run these commands from the repository directory:
-
-```powershell
-git clone https://github.com/DK22Pac/plugin-sdk.git
-git -C plugin-sdk checkout 15f15b60bbf74c106e1b496ff92c98764abf4605
-.\build.ps1 -PluginSdk .\plugin-sdk
-```
-
-Use `-PluginSdk` to point to an existing SDK checkout. If the SDK is in a sibling folder named `plugin-sdk`, run `.\build.ps1` without arguments. The script builds `LanguageSwitcher.asi` as Win32 Release and checks its architecture and dependencies with `dumpbin`.
+See [BUILD.md](BUILD.md) for build instructions.
 
 See [LICENSE](LICENSE) for the project license and [LICENSE.plugin-sdk.txt](LICENSE.plugin-sdk.txt) for the plugin-sdk notice.

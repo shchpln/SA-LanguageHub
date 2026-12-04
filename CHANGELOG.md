@@ -3,6 +3,8 @@
 ## 2026-12-04
 
 - Restore the saved language before processing gameplay when `0fastload` skips the frontend.
+- Add `UnlockStockLanguages=1` to show French, German, and Italian in the native language menu.
+- Use the same short codes in translated FXT filenames and `GetCurrentLanguageName()`, with distinct codes for Portuguese and Chinese variants.
 
 ## 1.0.1 — 2026-11-29
 

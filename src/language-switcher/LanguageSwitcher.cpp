@@ -14,6 +14,7 @@
 #include "CTxdStore.h"
 #include "GameVersion.h"
 #include "GxtValidation.h"
+#include "../LanguageIdentity.h"
 
 namespace {
 namespace fs = std::filesystem;
@@ -21,7 +22,7 @@ using FontPair = std::array<tFontData, 2>;
 using Textures = std::array<RwTexture*, 2>;
 
 struct Language {
-    std::string id, label, nativeLabel, apiName, gxt, key, txd;
+    std::string id, label, nativeLabel, gxt, key, txd;
     char languageCode = 0;
     FontPair metrics{};
     Textures textures{};
@@ -41,49 +42,13 @@ int firstCustom = 0;
 bool initialized = false;
 bool publishLanguageCodes = false;
 bool supportedGame = false;
+bool unlockStockLanguages = false;
 constexpr auto languagePage = MENUPAGE_LANGUAGE_SETTINGS;
-
-struct LanguageIdentity {
-    std::wstring_view sectionPrefix;
-    const char* name;
-};
-
-// Array indices are the stable public codes in LANGUAGE_IDS.md.
-constexpr LanguageIdentity languageIdentities[] = {
-    {L"", "english"},
-    {L"", "french"},
-    {L"", "german"},
-    {L"", "italian"},
-    {L"", "spanish"},
-    {L"Russian", "russian"},
-    {L"Japanese", "japanese"},
-    {L"Polish", "polish"},
-    {L"BrazilianPortuguese", "brazilian portuguese"},
-    {L"Portuguese", "portuguese"},
-    {L"ChineseSimplified", "simplified chinese"},
-    {L"ChineseTraditional", "traditional chinese"},
-    {L"Korean", "korean"},
-    {L"Turkish", "turkish"},
-    {L"Ukrainian", "ukrainian"}
-};
 
 std::wstring Read(const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
     wchar_t value[1024]{};
     GetPrivateProfileStringW(section, key, fallback, value, 1024, ini.c_str());
     return value;
-}
-
-std::string EncodeApiName(std::wstring_view name) {
-    // Use invariant Unicode casing so the API is independent of Windows locale.
-    const auto length = static_cast<int>(name.size());
-    const int count = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
-        name.data(), length, nullptr, 0, nullptr, nullptr, 0);
-    if (count <= 0) return {};
-    std::wstring lower(count, L'\0');
-    if (!LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
-        name.data(), length, lower.data(), count, nullptr, nullptr, 0)) return {};
-    const auto utf8 = fs::path(lower).u8string();
-    return std::string(utf8.begin(), utf8.end());
 }
 
 char RegisteredLanguageCode(std::wstring_view packageId) {
@@ -177,7 +142,6 @@ void ReadLanguages() {
         const auto menuLabel = Read(section.c_str(), L"MenuLabel", section.c_str() + 9);
         lang.label = EncodeMenuLabel(menuLabel, false);
         if (lang.label.empty()) lang.label = lang.id;
-        lang.apiName = EncodeApiName(menuLabel.empty() ? section.substr(9) : menuLabel);
         lang.nativeLabel = EncodeMenuLabel(
             Read(section.c_str(), L"NativeMenuLabel", russian ? L"Русский" : L""), russian);
         const auto registered = RegisteredLanguageCode(std::wstring_view(section).substr(9));
@@ -409,6 +373,36 @@ void InitializeMenu() {
         return;
     }
 
+    const auto backEntry = entries[back];
+    const auto row = entries[0];
+    if (unlockStockLanguages) {
+        constexpr struct {
+            unsigned char action;
+            const char* key;
+        } stockRows[] = {
+            {MENUACTION_LANG_FRE, "FEL_FRE"},
+            {MENUACTION_LANG_GER, "FEL_GER"},
+            {MENUACTION_LANG_ITA, "FEL_ITA"}
+        };
+        for (const auto& stock : stockRows) {
+            if (back + 2 >= static_cast<int>(std::size(entries))
+                || std::any_of(entries, entries + back, [&](const auto& entry) {
+                    return entry.m_nAction == stock.action;
+                })) continue;
+
+            auto* position = std::find_if(entries, entries + back, [&](const auto& entry) {
+                return entry.m_nAction > stock.action;
+            });
+            std::move_backward(position, entries + back, entries + back + 1);
+            *position = row;
+            position->m_nAction = stock.action;
+            position->m_nX = 0;
+            position->m_nY = 0;
+            strcpy_s(position->m_EntryName, stock.key);
+            ++back;
+        }
+    }
+
     const size_t capacity = std::min<size_t>(6, std::size(entries) - back - 2);
     size_t loaded = 0;
     unsigned int packageIndex = 0;
@@ -441,10 +435,7 @@ void InitializeMenu() {
         ++loaded;
         return false;
     });
-    if (languages.empty()) return;
-    firstCustom = back;
-    const auto backEntry = entries[back];
-    const auto row = entries[0];
+    if (!languages.empty()) firstCustom = back;
     for (size_t i = 0; i < languages.size(); ++i) {
         auto& lang = languages[i];
         lang.key = "LS" + std::to_string(i);
@@ -643,8 +634,8 @@ extern "C" int __cdecl GetCurrentLanguageId() {
 extern "C" const char* __cdecl GetCurrentLanguageName() {
     const auto code = GetCurrentLanguageId();
     if (code >= 0 && static_cast<size_t>(code) < std::size(languageIdentities))
-        return languageIdentities[code].name;
-    return active && !active->apiName.empty() ? active->apiName.c_str() : nullptr;
+        return languageIdentities[code].shortCode;
+    return nullptr;
 }
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
@@ -670,8 +661,9 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
         }
         supportedGame = true;
         if (Read(L"General", L"Enabled", L"1") == L"0") return TRUE;
+        unlockStockLanguages = Read(L"General", L"UnlockStockLanguages", L"1") == L"1";
         ReadLanguages();
-        if (!languages.empty() && !InstallHooks() && logFile)
+        if ((!languages.empty() || unlockStockLanguages) && !InstallHooks() && logFile)
             logFile << "Menu hook installation failed." << std::endl;
     } catch (...) {
         if (logFile) logFile << "Initialization failed." << std::endl;

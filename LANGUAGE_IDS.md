@@ -5,25 +5,35 @@ On GTA San Andreas 1.0 US Hoodlum (x86), integrations can read one byte from
 Codes describe the active language. The INI section ID identifies the
 specific translation pack. LanguageSwitcher saves the pack ID in its INI. GTA saves the last stock code in `gta_sa.set`.
 
-| Code | Language | Locale | INI name prefix |
-| ---: | --- | --- | --- |
-| 0 | English (US) | `en-US` | Stock |
-| 1 | French | `fr` | Stock |
-| 2 | German | `de` | Stock |
-| 3 | Italian | `it` | Stock |
-| 4 | Spanish | `es` | Stock |
-| 5 | Russian | `ru` | `Russian` |
-| 6 | Japanese | `ja` | `Japanese` |
-| 7 | Polish | `pl` | `Polish` |
-| 8 | Brazilian Portuguese | `pt-BR` | `BrazilianPortuguese` |
-| 9 | Portuguese | `pt-PT` | `Portuguese` |
-| 10 | Simplified Chinese | `zh-Hans` | `ChineseSimplified` |
-| 11 | Traditional Chinese | `zh-Hant` | `ChineseTraditional` |
-| 12 | Korean | `ko` | `Korean` |
-| 13 | Turkish | `tr` | `Turkish` |
-| 14 | Ukrainian | `uk` | `Ukrainian` |
-| 15–63 | Reserved for future public assignments | | |
-| 64–127 | Private assignments | | |
+| Code | Language | Locale | Short code | INI name prefix |
+| ---: | --- | --- | --- | --- |
+| 0 | English (US) | `en-US` | `en` | Stock |
+| 1 | French | `fr` | `fr` | Stock |
+| 2 | German | `de` | `de` | Stock |
+| 3 | Italian | `it` | `it` | Stock |
+| 4 | Spanish | `es` | `es` | Stock |
+| 5 | Russian | `ru` | `ru` | `Russian` |
+| 6 | Japanese | `ja` | `ja` | `Japanese` |
+| 7 | Polish | `pl` | `pl` | `Polish` |
+| 8 | Brazilian Portuguese | `pt-BR` | `ptb` | `BrazilianPortuguese` |
+| 9 | Portuguese | `pt-PT` | `pt` | `Portuguese` |
+| 10 | Simplified Chinese | `zh-Hans` | `zhs` | `ChineseSimplified` |
+| 11 | Traditional Chinese | `zh-Hant` | `zht` | `ChineseTraditional` |
+| 12 | Korean | `ko` | `ko` | `Korean` |
+| 13 | Turkish | `tr` | `tr` | `Turkish` |
+| 14 | Ukrainian | `uk` | `uk` | `Ukrainian` |
+| 15–63 | Reserved for future public assignments | | | |
+| 64–127 | Private assignments | | | |
+
+FXT filenames accept a short code from the table or a language name.
+For example, use `menu.ru.fxt` or `menu.russian.fxt`. Brazilian Portuguese,
+Simplified Chinese, and Traditional Chinese also accept `menu.brazilian.fxt`,
+`menu.schinese.fxt`, and `menu.tchinese.fxt`, respectively.
+Suffixes are case-insensitive.
+Short codes follow ISO 639-1, with `ptb`, `zhs`, and `zht` assigned by
+LanguageSwitcher to distinguish Brazilian Portuguese and the two Chinese scripts.
+`pt` selects Portuguese (Portugal).
+The same short codes are returned by `GetCurrentLanguageName()`.
 
 Public assignments are stable. An integration should handle unknown codes and
 should avoid treating private codes as universal language identifiers.

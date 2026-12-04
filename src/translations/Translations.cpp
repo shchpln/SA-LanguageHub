@@ -1,7 +1,8 @@
 #include "LanguageFiles.h"
+#include "../LanguageIdentity.h"
 #pragma warning(push)
 #pragma warning(disable: 4201) // Anonymous structs are part of the Mod Loader ABI.
-#include "modloader-sdk/modloader.h"
+#include "../../modloader/modloader.h"
 #pragma warning(pop)
 
 #include <algorithm>
@@ -42,15 +43,10 @@ std::string LanguageSuffix(const modloader_file_t& file) {
         return {};
     }
 
-    static constexpr std::string_view languages[] = {
-        "english", "french", "german", "italian", "spanish", "russian", "japanese",
-        "polish", "brazilianportuguese", "portuguese", "chinesesimplified",
-        "chinesetraditional", "korean", "turkish", "ukrainian"
-    };
     const auto suffix = std::string_view(name).substr(separator + 1);
-    for (auto language : languages) {
-        if (suffix == language) {
-            return std::string(language);
+    for (const auto& language : languageIdentities) {
+        if (suffix == language.filenameName || suffix == language.shortCode) {
+            return std::string(language.filenameName);
         }
     }
     return {};
@@ -69,7 +65,7 @@ int GetBehaviour(modloader_plugin_t* plugin, modloader_file_t* file) noexcept {
         file->behaviour = entry->second;
         return MODLOADER_BEHAVIOUR_YES;
     } catch (...) {
-        plugin->loader->Log("std.language: could not classify a localization file");
+        plugin->loader->Log("translations: could not classify a localization file");
         return MODLOADER_BEHAVIOUR_NO;
     }
 }
@@ -88,10 +84,10 @@ int RegisterFile(modloader_plugin_t* plugin, const modloader_file_t* file) noexc
         activeFiles.insert_or_assign(file->behaviour,
             LanguageFile{std::move(language), std::move(path), file->parent->id, file->parent->priority});
         ++revision;
-        plugin->loader->Log("std.language: registered %s", file->buffer);
+        plugin->loader->Log("translations: registered %s", file->buffer);
         return 0;
     } catch (...) {
-        plugin->loader->Log("std.language: could not register %s", file->buffer);
+        plugin->loader->Log("translations: could not register %s", file->buffer);
         return 1;
     }
 }
@@ -99,7 +95,7 @@ int RegisterFile(modloader_plugin_t* plugin, const modloader_file_t* file) noexc
 int UninstallFile(modloader_plugin_t* plugin, const modloader_file_t* file) {
     if (activeFiles.erase(file->behaviour)) {
         ++revision;
-        plugin->loader->Log("std.language: removed %s", file->buffer);
+        plugin->loader->Log("translations: removed %s", file->buffer);
     }
     return 0;
 }

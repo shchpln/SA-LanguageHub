@@ -34,6 +34,7 @@ Language* active = nullptr;
 char stockLanguage = 0;
 uintptr_t mainGxtOpen = 0;
 uintptr_t missionGxtOpen = 0;
+uintptr_t gameProcess = 0;
 FontPair originalMetrics{};
 Textures originalTextures{};
 int firstCustom = 0;
@@ -235,6 +236,8 @@ void SwitchTo(Language* language) {
     CFont::DrawFonts();
     const auto* previous = active;
     active = language;
+    if (logFile) logFile << '[' << GetTickCount64() << " ms] Applying "
+                         << (language ? language->id : "stock language") << std::endl;
     if (publishLanguageCodes)
         FrontEndMenuManager.m_nPrefsLanguage = language && language->languageCode
             ? language->languageCode : stockLanguage;
@@ -251,6 +254,7 @@ void SwitchTo(Language* language) {
     TheText.getMissionTableName(missionName);
     load(&TheText, false);
     if (missionName[0]) TheText.LoadMissionTable(missionName);
+    if (logFile) logFile << '[' << GetTickCount64() << " ms] Language text reload finished" << std::endl;
     const auto selection = language ? fs::path(language->id).wstring() : std::wstring{};
     WritePrivateProfileStringW(L"Selection", L"Language", selection.c_str(), ini.c_str());
 }
@@ -299,7 +303,12 @@ __declspec(naked) void ReadScriptStockLanguage() {
 void* __cdecl OpenGxt(const char* path, const char* mode) {
     auto open = reinterpret_cast<void*(__cdecl*)(const char*, const char*)>(0x538900);
     if (active) {
-        if (auto* file = open(active->gxt.c_str(), mode)) return file;
+        if (auto* file = open(active->gxt.c_str(), mode)) {
+            if (logFile) logFile << "GXT " << path << " -> " << active->gxt << std::endl;
+            return file;
+        }
+        if (logFile) logFile << "GXT fallback to " << path
+                             << " after failure opening " << active->gxt << std::endl;
     }
     return open(path, mode);
 }
@@ -466,6 +475,12 @@ void __fastcall DrawMenu(CMenuManager* menu, void*) {
     original(menu);
 }
 
+void __cdecl ProcessGame() {
+    // Fast loaders can start gameplay before the frontend is drawn.
+    InitializeMenu();
+    reinterpret_cast<void(__cdecl*)()>(gameProcess)();
+}
+
 struct Patch {
     uintptr_t site;
     unsigned char opcode;
@@ -533,6 +548,52 @@ bool ApplyHooks(std::span<const Patch> patches) {
     return writable == std::size(patches);
 }
 
+// Replay the complete instructions in the five overwritten bytes at CText::Get.
+__declspec(naked) void ResumeTextLookup() {
+    __asm {
+        sub esp, 20h
+        push esi
+        push edi
+        push 6A0055h
+        ret
+    }
+}
+
+const char* __fastcall TraceTextLookup(CText* text, void*, const char* key) {
+    using Getter = const char*(__thiscall*)(CText*, const char*);
+    const auto* result = reinterpret_cast<Getter>(&ResumeTextLookup)(text, key);
+    if (!key || !logFile) return result;
+
+    using Hash = uint32_t(__cdecl*)(const char*);
+    const auto hash = reinterpret_cast<Hash>(0x53CF30)(key);
+    if (hash == 0x0183F121 || hash == 0xD5DA725C ||
+        ~hash == 0x0183F121 || ~hash == 0xD5DA725C) {
+        logFile << '[' << GetTickCount64() << " ms] CText::Get " << key
+                << " active=" << (active ? active->id : "stock")
+                << " result=" << (result ? result : "<null>") << std::endl;
+    }
+    return result;
+}
+
+void InstallTextTrace() {
+    constexpr uintptr_t address = 0x6A0050;
+    constexpr unsigned char expected[] = {0x83, 0xEC, 0x20, 0x56, 0x57};
+    auto* bytes = reinterpret_cast<unsigned char*>(address);
+    DWORD protection;
+    if (memcmp(bytes, expected, sizeof expected) != 0 ||
+        !VirtualProtect(bytes, sizeof expected, PAGE_EXECUTE_READWRITE, &protection)) {
+        logFile << "CText::Get trace unavailable" << std::endl;
+        return;
+    }
+    const auto relative = reinterpret_cast<uintptr_t>(&TraceTextLookup) - address - 5;
+    bytes[0] = 0xE9;
+    memcpy(bytes + 1, &relative, sizeof relative);
+    FlushInstructionCache(GetCurrentProcess(), bytes, sizeof expected);
+    DWORD ignored;
+    VirtualProtect(bytes, sizeof expected, protection, &ignored);
+    logFile << "CText::Get trace installed" << std::endl;
+}
+
 bool InstallHooks() {
     // Addresses and call targets verified with dumpbin against the workspace Hoodlum executable.
     const Patch menuPatches[] = {
@@ -547,6 +608,12 @@ bool InstallHooks() {
         {0x57FE2F, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetText)}
     };
     if (!ApplyHooks(menuPatches)) return false;
+    const Patch processPatch[] = {
+        {0x53E981, 0xE8, 0x53BEE0, reinterpret_cast<uintptr_t>(&ProcessGame), &gameProcess}
+    };
+    if (!ApplyHooks(processPatch) && logFile)
+        logFile << "Early language restore hook unavailable" << std::endl;
+    if (logFile) InstallTextTrace();
     if (std::ranges::none_of(languages, [](const Language& lang) { return lang.languageCode != 0; }))
         return true;
     const Patch languagePatches[] = {

@@ -1,5 +1,6 @@
 /build/
 /plugin-sdk/
+/releases/
 *.asi
 *.obj
 *.pdb

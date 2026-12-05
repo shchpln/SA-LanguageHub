@@ -43,7 +43,9 @@ $sdkSources = @('Patch.cpp', 'GameVersion.cpp', 'DynAddress.cpp', 'game\CRGBA.cp
 $gameSources = @('CFont', 'CMenuManager', 'CText', 'CSprite2d', 'CTxdStore', 'RenderWare') | ForEach-Object {
     Join-Path $sdkRoot "plugin_sa\game_sa\$_.cpp"
 }
-$pluginSources = Join-Path $PSScriptRoot 'src\language-switcher\LanguageSwitcher.cpp'
+$pluginSources = @('LanguageSwitcher.cpp', 'VoicePacks.cpp') | ForEach-Object {
+    Join-Path $PSScriptRoot "src\language-switcher\$_"
+}
 
 $buildDir = Join-Path $PSScriptRoot 'build\msvc-x86'
 New-Item -ItemType Directory -Path $buildDir -Force | Out-Null

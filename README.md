@@ -1,8 +1,14 @@
-# SA-LanguageSwitcher
+# Localization Loader
 
 English · [Русский](README_RU.md)
 
-**SA-LanguageSwitcher** unlocks the built-in French, German, and Italian languages by default in the native **Options → Language** menu of the GTA San Andreas 1.0 US Hoodlum executable. The menu also supports custom language packs such as Russian. Each pack specifies its own text file, font metrics, and textures.
+**Localization Loader** is a localization framework for **GTA San Andreas 1.0 US Hoodlum**. It brings the game's built-in languages, custom text and font packs, mod translations, and optional voice packs together under the native **Options → Language** menu.
+
+- **Built-in languages.** Unlocks French, German, and Italian by default alongside English and Spanish.
+- **Game translations.** Adds language packs with their own GXT text, font metrics, and textures. Text and fonts switch during the current session.
+- **Mod translations (experimental).** Applies language-specific FXT files to frontend text, script help messages, and standard GTA script menus, including CLEO mods that use those paths.
+- **Voice packs (experimental).** Selects audio archives for the saved language at startup when the feature is enabled.
+- **Mod integration.** Exposes the active language ID and short code through the ASI API.
 
 This repository contains the source and an INI template. Supply the translation and fonts separately.
 
@@ -96,6 +102,9 @@ Both packs expose the Russian language code `5`. The INI stores the exact pack I
 
 ## Translate mod text
 
+Experimental FXT substitution is disabled by default. Set `EnableFxtTranslations=1`
+under `[General]` in `LanguageSwitcher.ini` and restart GTA to enable it.
+
 Install Mod Loader and place `translations.dll` in
 `modloader/.data/plugins/gta3/`. The DLL registers language-specific FXT
 files from active mods. When you select the matching language, LanguageSwitcher
@@ -134,6 +143,31 @@ language's GXT supplies the base game text, including mission and gameplay
 strings. FXT values support printable ASCII and Russian Cyrillic with the
 Russian Localization Support font atlas. Accented letters and other scripts
 in FXT values require additional font encoding support.
+
+## Voice packs
+
+Voice pack switching is experimental and disabled by default.
+
+Put each voice pack under `voicepacks/<language>/<pack>/audio/` in the GTA
+San Andreas directory. Preserve the archive layout, including `SFX`,
+`streams`, and any matching `CONFIG` files supplied with the pack.
+
+```ini
+[General]
+EnableVoicePacks=1
+
+[VoicePacks]
+ru=akrobat
+```
+
+This example loads replacements from `voicepacks/ru/akrobat/audio/` when
+the saved text language is Russian. Select the language in the game and
+restart GTA to apply its audio. The flag defaults to `0`. A missing
+mapping or replacement uses the existing audio path. The feature redirects
+stock audio paths, so explicit audio replacements from other mods can take
+priority. Use audio archives and lookup tables from the same pack.
+
+See the [QA checklist](QA_CHECKLIST.md) for in-game verification.
 
 ## API for other mods
 

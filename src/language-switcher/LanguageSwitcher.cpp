@@ -16,6 +16,7 @@
 #include "CTxdStore.h"
 #include "GameVersion.h"
 #include "GxtValidation.h"
+#include "VoicePacks.h"
 #include "../LanguageIdentity.h"
 #include "../translations/LanguageFiles.h"
 
@@ -47,12 +48,50 @@ bool initialized = false;
 bool publishLanguageCodes = false;
 bool supportedGame = false;
 bool unlockStockLanguages = false;
+bool enableVoicePacks = false;
+bool enableFxtTranslations = false;
 constexpr auto languagePage = MENUPAGE_LANGUAGE_SETTINGS;
 
 std::wstring Read(const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
     wchar_t value[1024]{};
     GetPrivateProfileStringW(section, key, fallback, value, 1024, ini.c_str());
     return value;
+}
+
+void ConfigureVoicePack() {
+    const auto saved = Read(L"Selection", L"Language", L"");
+    std::wstring code;
+    if (saved.empty()) {
+        code = Read(L"Selection", L"StockVoiceLanguage", L"en");
+        if (!std::any_of(languageIdentities, languageIdentities + 5, [&](const auto& identity) {
+            return code == fs::path(identity.shortCode).wstring();
+        })) code = L"en";
+    } else {
+        const auto pack = std::ranges::find_if(languages, [&](const auto& language) {
+            return fs::path(language.id).wstring() == saved;
+        });
+        if (pack == languages.end() || pack->languageCode <= 0 ||
+            static_cast<size_t>(pack->languageCode) >= std::size(languageIdentities)) return;
+        code = fs::path(languageIdentities[pack->languageCode].shortCode).wstring();
+    }
+
+    const auto pack = Read(L"VoicePacks", code.c_str(), L"");
+    if (pack.empty()) return;
+    if (pack == L"." || pack == L".." || pack.find_first_of(L"\\/:") != std::wstring::npos ||
+        pack.back() == L'.' || pack.back() == L' ') {
+        if (logFile) logFile << "Invalid folder name for voice pack " << fs::path(pack) << std::endl;
+        return;
+    }
+    InstallVoicePack(gameRoot, gameRoot / L"voicepacks" / code / pack / L"audio", logFile);
+}
+
+void RememberStockVoiceLanguage() {
+    if (!enableVoicePacks || active) return;
+    const auto code = static_cast<unsigned char>(FrontEndMenuManager.m_nPrefsLanguage);
+    if (code >= 5) return;
+    const auto name = fs::path(languageIdentities[code].shortCode).wstring();
+    if (Read(L"Selection", L"StockVoiceLanguage", L"en") != name)
+        WritePrivateProfileStringW(L"Selection", L"StockVoiceLanguage", name.c_str(), ini.c_str());
 }
 
 char RegisteredLanguageCode(std::wstring_view packageId) {
@@ -448,7 +487,9 @@ const char* __fastcall GetText(CText* text, void* edx, const char* key) {
                 return active == &lang && !lang.nativeLabel.empty() ? lang.nativeLabel.c_str() : lang.label.c_str();
             }
     }
-    return GetTranslatedText(text, edx, key);
+    if (enableFxtTranslations) return GetTranslatedText(text, edx, key);
+    using Getter = const char*(__thiscall*)(CText*, const char*);
+    return reinterpret_cast<Getter>(0x6A0050)(text, key);
 }
 
 const char* __fastcall GetMenuStateText(CText* text, void* edx, const char* key) {
@@ -474,6 +515,7 @@ const char* __fastcall GetMenuStateText(CText* text, void* edx, const char* key)
 }
 
 void __fastcall ProcessOptions(CMenuManager* menu, void*, char input, char* exit, char enter) {
+    const bool selectingLanguage = menu->m_nCurrentMenuPage == languagePage && enter;
     if (initialized && firstCustom && menu->m_nCurrentMenuPage == languagePage && enter) {
         const auto index = menu->m_nCurrentMenuEntry;
         if (index >= firstCustom && static_cast<size_t>(index - firstCustom) < languages.size()) {
@@ -484,6 +526,7 @@ void __fastcall ProcessOptions(CMenuManager* menu, void*, char input, char* exit
     }
     auto process = reinterpret_cast<void(__thiscall*)(CMenuManager*, char, char*, char)>(0x576FE0);
     process(menu, input, exit, enter);
+    if (selectingLanguage) RememberStockVoiceLanguage();
 }
 
 CMenuScreen* FindLanguageScreen() {
@@ -621,6 +664,7 @@ void InitializeMenu() {
             return;
         }
     }
+    RememberStockVoiceLanguage();
 }
 
 void __fastcall DrawMenu(CMenuManager* menu, void*) {
@@ -779,15 +823,17 @@ bool InstallHooks() {
         {0x581191, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)},
         {0x58143E, 0xE8, 0x6A0050, reinterpret_cast<uintptr_t>(&GetTranslatedText)}
     };
-    for (const auto& patch : translationPatches)
-        if (!ApplyHooks(std::span{&patch, 1}) && logFile)
-            logFile << "FXT call site unavailable: 0x" << std::hex << patch.site << std::dec << std::endl;
+    if (enableFxtTranslations) {
+        for (const auto& patch : translationPatches)
+            if (!ApplyHooks(std::span{&patch, 1}) && logFile)
+                logFile << "FXT call site unavailable: 0x" << std::hex << patch.site << std::dec << std::endl;
+        if (logFile) InstallTextTrace();
+    }
     const Patch processPatch[] = {
         {0x53E981, 0xE8, 0x53BEE0, reinterpret_cast<uintptr_t>(&ProcessGame), &gameProcess}
     };
     if (!ApplyHooks(processPatch) && logFile)
         logFile << "Early language restore hook unavailable" << std::endl;
-    if (logFile) InstallTextTrace();
     if (std::ranges::none_of(languages, [](const Language& lang) { return lang.languageCode != 0; }))
         return true;
     constexpr uintptr_t stateRead = 0x579DEE;
@@ -853,9 +899,13 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
         supportedGame = true;
         if (Read(L"General", L"Enabled", L"1") == L"0") return TRUE;
         unlockStockLanguages = Read(L"General", L"UnlockStockLanguages", L"1") == L"1";
+        enableVoicePacks = Read(L"General", L"EnableVoicePacks", L"0") == L"1";
+        enableFxtTranslations = Read(L"General", L"EnableFxtTranslations", L"0") == L"1";
         ReadLanguages();
-        if ((!languages.empty() || unlockStockLanguages) && !InstallHooks() && logFile)
+        if ((!languages.empty() || unlockStockLanguages || enableVoicePacks || enableFxtTranslations)
+            && !InstallHooks() && logFile)
             logFile << "Menu hook installation failed." << std::endl;
+        if (enableVoicePacks) ConfigureVoicePack();
     } catch (...) {
         if (logFile) logFile << "Initialization failed." << std::endl;
     }

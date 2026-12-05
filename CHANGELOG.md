@@ -1,13 +1,12 @@
 # Changelog
 
-## 2026-12-04
+## 2026-12-05
 
+- **FXT translations (experimental).** Apply language-specific translations to frontend text, including Mod Loader menu labels, setting values, and help text, as well as SCM help and standard script menus used by CLEO mods. Missing keys use the existing text lookup. Set `EnableFxtTranslations=1` and restart GTA to enable substitution and its hooks.
+- **Voice packs (experimental).** Set `EnableVoicePacks=1` to load matching SFX archives, streams, and audio lookup files from the configured pack for the saved language. Files absent from the pack use the existing audio path. Restart GTA to apply a different pack.
 - Restore the saved language before processing gameplay when `0fastload` skips the frontend.
 - Add `UnlockStockLanguages=1` to show French, German, and Italian in the native language menu.
 - Use the same short codes in translated FXT filenames and `GetCurrentLanguageName()`, with distinct codes for Portuguese and Chinese variants.
-- Apply language-specific FXT strings to the frontend, including Mod Loader menu labels and help text. Missing keys use the existing text lookup.
-- Keep Mod Loader setting values visible when a custom language is active.
-- Apply localized FXT keys to SCM help text and standard script menus, including CLEO scripts that use those game commands.
 
 ## 1.0.1 — 2026-11-29
 

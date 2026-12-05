@@ -614,7 +614,7 @@ void InitializeMenu() {
     unsigned int packageIndex = 0;
     std::erase_if(languages, [&](Language& lang) {
         if (loaded == capacity) return true;
-        const auto slotName = "langswitch_" + std::to_string(packageIndex++);
+        const auto slotName = "langhub_" + std::to_string(packageIndex++);
         const int txd = CTxdStore::AddTxdSlot(slotName.c_str());
         if (txd < 0) {
             if (logFile) logFile << "Could not allocate TXD slot for " << lang.id << std::endl;
@@ -859,7 +859,7 @@ bool InstallHooks() {
 }
 }
 
-// Exported names and x86 calling conventions are declared in LanguageSwitcher.def.
+// Exported names and x86 calling conventions are declared in LanguageHub.def.
 // Callers use these from the game thread, where the active pack is changed.
 extern "C" int __cdecl GetCurrentLanguageId() {
     if (!supportedGame) return -1;
@@ -886,9 +886,9 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
         const auto executablePathLength = GetModuleFileNameW(nullptr, path.data(), capacity);
         if (!executablePathLength || executablePathLength == capacity) return TRUE;
         gameRoot = fs::path(path.data()).parent_path();
-        ini = directory / L"LanguageSwitcher.ini";
+        ini = directory / L"LanguageHub.ini";
         if (Read(L"General", L"EnableLogging", L"1") != L"0")
-            logFile.open(directory / L"LanguageSwitcher.log", std::ios::trunc);
+            logFile.open(directory / L"LanguageHub.log", std::ios::trunc);
         const auto version = plugin::GetGameVersion();
         if (logFile) logFile << "Game: " << fs::path(path.data())
                              << ", plugin-sdk version ID: " << version << std::endl;

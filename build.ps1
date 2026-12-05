@@ -43,8 +43,8 @@ $sdkSources = @('Patch.cpp', 'GameVersion.cpp', 'DynAddress.cpp', 'game\CRGBA.cp
 $gameSources = @('CFont', 'CMenuManager', 'CText', 'CSprite2d', 'CTxdStore', 'RenderWare') | ForEach-Object {
     Join-Path $sdkRoot "plugin_sa\game_sa\$_.cpp"
 }
-$pluginSources = @('LanguageSwitcher.cpp', 'VoicePacks.cpp') | ForEach-Object {
-    Join-Path $PSScriptRoot "src\language-switcher\$_"
+$pluginSources = @('LanguageHub.cpp', 'VoicePacks.cpp') | ForEach-Object {
+    Join-Path $PSScriptRoot "src\language-hub\$_"
 }
 
 $buildDir = Join-Path $PSScriptRoot 'build\msvc-x86'
@@ -55,8 +55,8 @@ $devCmd = Join-Path $visualStudio 'Common7\Tools\VsDevCmd.bat'
 $includeDirs = @('shared', 'shared\game', 'injector', 'plugin_sa\game_sa\rw', 'plugin_sa\game_sa', 'plugin_sa\game_sa\enums')
 $includes = $includeDirs | ForEach-Object { '/I"' + (Join-Path $sdkRoot $_) + '"' }
 $sources = (@($pluginSources) + $sdkSources + $gameSources) | ForEach-Object { '"' + $_ + '"' }
-$stagedPlugin = Join-Path $buildDir 'LanguageSwitcher.asi'
-$exports = Join-Path $PSScriptRoot 'src\language-switcher\LanguageSwitcher.def'
+$stagedPlugin = Join-Path $buildDir 'LanguageHub.asi'
+$exports = Join-Path $PSScriptRoot 'src\language-hub\LanguageHub.def'
 $command = 'call "{0}" -no_logo -arch=x86 -host_arch=x64 && cl.exe /nologo /LD /std:c++latest /EHsc /utf-8 /O2 /Gy /MT /GL /DGTASA /DRW /D_CRT_SECURE_NO_WARNINGS {1} {2} /link /LTCG /OPT:REF /MACHINE:X86 /OUT:"{3}" /DEF:"{4}" user32.lib && dumpbin.exe /headers /dependents /exports "{3}"' -f `
     $devCmd, ($includes -join ' '), ($sources -join ' '), $stagedPlugin, $exports
 

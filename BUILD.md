@@ -2,12 +2,12 @@
 
 Install Visual Studio 2022 Build Tools with MSVC v143 x86 tools and the Windows SDK.
 
-- `src/language-switcher/` contains the ASI source and export definitions.
+- `src/language-hub/` contains the ASI source and export definitions.
 - `src/translations/` contains the Mod Loader adapter and its interface.
 - `modloader/` contains the [Mod Loader 0.3.10 C API header](https://github.com/thelink2012/modloader/blob/v0.3.10/include/modloader/modloader.h).
 - `build/msvc-x86/` contains compiler output. Keep release archives in `releases/`.
 
-## LanguageSwitcher.asi
+## LanguageHub.asi
 
 Run these commands from the repository root.
 

@@ -1,8 +1,8 @@
-# Localization Loader
+# SA Language Hub
 
 English · [Русский](README_RU.md)
 
-**Localization Loader** is a localization framework for **GTA San Andreas 1.0 US Hoodlum**. It brings the game's built-in languages, custom text and font packs, mod translations, and optional voice packs together under the native **Options → Language** menu.
+**SA Language Hub** is a localization framework for **GTA San Andreas 1.0 US Hoodlum**. It brings the game's built-in languages, custom text and font packs, mod translations, and optional voice packs together under the native **Options → Language** menu.
 
 - **Built-in languages.** Unlocks French, German, and Italian by default alongside English and Spanish.
 - **Game translations.** Adds language packs with their own GXT text, font metrics, and textures. Text and fonts switch during the current session.
@@ -23,7 +23,11 @@ This repository contains the source and an INI template. Supply the translation 
 
 ## Install
 
-1. Put `LanguageSwitcher.asi` and `LanguageSwitcher.ini` together. With a regular ASI loader, install them in the game directory or `scripts`. With Mod Loader 0.3.10, use a dedicated folder under `modloader`. Install one copy of the ASI.
+When upgrading from an earlier release, remove the previous ASI and rename
+your existing settings file to `LanguageHub.ini` to keep your selection and
+configuration.
+
+1. Put `LanguageHub.asi` and `LanguageHub.ini` together. With a regular ASI loader, install them in the game directory or `scripts`. With Mod Loader 0.3.10, use a dedicated folder under `modloader`. Install one copy of the ASI.
 2. Set the paths to your GXT, DAT, and TXD in the INI. Each relative path is checked beside the ASI first, then in the game executable's directory. Absolute paths are also supported.
 3. Start the game and select your language in **Options → Language**.
 
@@ -44,7 +48,7 @@ These paths expect files from the **SanLTD** or **MSLK** translation. The row re
 ## Uninstall
 
 1. Exit the game completely.
-2. Remove `LanguageSwitcher.asi`. You can also remove its INI and log, plus any language resources that were installed exclusively for this mod.
+2. Remove `LanguageHub.asi`. You can also remove its INI and log, plus any language resources that were installed exclusively for this mod.
 
 If an older build saved a custom language code and GTA fails to start, close GTA and rename the active `gta_sa.set` to `gta_sa.set.bak`. GTA will recreate its settings on the next launch. This resets game settings and controls. Save-game files are separate. The settings file usually lives in `Documents\GTA San Andreas User Files`, or in the location configured by a portable setup.
 
@@ -103,11 +107,11 @@ Both packs expose the Russian language code `5`. The INI stores the exact pack I
 ## Translate mod text
 
 Experimental FXT substitution is disabled by default. Set `EnableFxtTranslations=1`
-under `[General]` in `LanguageSwitcher.ini` and restart GTA to enable it.
+under `[General]` in `LanguageHub.ini` and restart GTA to enable it.
 
 Install Mod Loader and place `translations.dll` in
 `modloader/.data/plugins/gta3/`. The DLL registers language-specific FXT
-files from active mods. When you select the matching language, LanguageSwitcher
+files from active mods. When you select the matching language, LanguageHub
 can replace keyed frontend strings such as page titles, option labels, switch
 values, and help text. The Mod Loader menu below is one example.
 
@@ -180,7 +184,7 @@ Set `UnlockStockLanguages=1` under `[General]` to show French, German, and Itali
 
 The target is **GTA San Andreas 1.0 US Hoodlum (x86)**. Without Mod Loader, the ASI uses the stock menu table. With Mod Loader 0.3.10, it finds the relocated table and preserves the existing GXT handling for stock languages. It applies to GTA's text and menus. SA-MP client chat and dialogs are outside its scope.
 
-Set `Enabled=0` under `[General]` to disable the switcher. `EnableLogging=1` creates a fresh `LanguageSwitcher.log` beside the ASI each session with the detected game version, resource errors, and hook addresses. The ASI leaves unsupported builds and incompatible hook sites unpatched.
+Set `Enabled=0` under `[General]` to disable the switcher. `EnableLogging=1` creates a fresh `LanguageHub.log` beside the ASI each session with the detected game version, resource errors, and hook addresses. The ASI leaves unsupported builds and incompatible hook sites unpatched.
 
 ## Build from source
 

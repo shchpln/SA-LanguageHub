@@ -1,6 +1,6 @@
-# Language Switcher API
+# SA Language Hub API
 
-`LanguageSwitcher.asi` exports two C functions with the x86 `__cdecl`
+`LanguageHub.asi` exports two C functions with the x86 `__cdecl`
 calling convention. Resolve them by name after the ASI loader has loaded
 the module. Call them on the game's main thread.
 
@@ -22,7 +22,7 @@ using GetLanguageId = int (__cdecl*)(void);
 using GetLanguageName = const char* (__cdecl*)(void);
 
 void UpdateLanguage() {
-    const auto module = GetModuleHandleW(L"LanguageSwitcher.asi");
+    const auto module = GetModuleHandleW(L"LanguageHub.asi");
     if (!module) return;
 
     const auto getId = reinterpret_cast<GetLanguageId>(

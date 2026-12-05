@@ -2,11 +2,11 @@
 
 ## Setup
 
-- [ ] Use GTA San Andreas 1.0 US Hoodlum and record the LanguageSwitcher build, Mod Loader version, and audio mods active for the run.
+- [ ] Use GTA San Andreas 1.0 US Hoodlum and record the LanguageHub build, Mod Loader version, and audio mods active for the run.
 - [ ] Pick a repeatable scene or sound for each archive under test. Play it once with `EnableVoicePacks=0` and note the original audio.
 - [ ] Put a pack with a recognizable replacement in `voicepacks/ru/<pack>/audio/`. Keep its archive and lookup files together if the author supplies both.
-- [ ] In `LanguageSwitcher.ini`, set `[General] EnableLogging=1`, `[General] EnableVoicePacks=1`, and `[VoicePacks] ru=<pack>`. Select Russian in GTA and restart.
-- [ ] Check `LanguageSwitcher.log` for the selected pack path, replacement count, and file hook counts for the game and any loaded `std.bank` or `std.tracks` modules. Record what actually plays as well as what the log reports.
+- [ ] In `LanguageHub.ini`, set `[General] EnableLogging=1`, `[General] EnableVoicePacks=1`, and `[VoicePacks] ru=<pack>`. Select Russian in GTA and restart.
+- [ ] Check `LanguageHub.log` for the selected pack path, replacement count, and file hook counts for the game and any loaded `std.bank` or `std.tracks` modules. Record what actually plays as well as what the log reports.
 
 ## Selection and restart
 

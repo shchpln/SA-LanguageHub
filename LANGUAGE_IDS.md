@@ -3,7 +3,7 @@
 On GTA San Andreas 1.0 US Hoodlum (x86), integrations can read one byte from
 `CMenuManager::m_nPrefsLanguage` at `0xBA67CC` while the game is running.
 Codes describe the active language. The INI section ID identifies the
-specific translation pack. LanguageSwitcher saves the pack ID in its INI. GTA saves the last stock code in `gta_sa.set`.
+specific translation pack. LanguageHub saves the pack ID in its INI. GTA saves the last stock code in `gta_sa.set`.
 
 | Code | Language | Locale | Short code | INI name prefix |
 | ---: | --- | --- | --- | --- |
@@ -31,11 +31,11 @@ Simplified Chinese, and Traditional Chinese also accept `menu.brazilian.fxt`,
 `menu.schinese.fxt`, and `menu.tchinese.fxt`, respectively.
 Suffixes are case-insensitive.
 Short codes follow ISO 639-1, with `ptb`, `zhs`, and `zht` assigned by
-LanguageSwitcher to distinguish Brazilian Portuguese and the two Chinese scripts.
+LanguageHub to distinguish Brazilian Portuguese and the two Chinese scripts.
 `pt` selects Portuguese (Portugal).
 The same short codes are returned by `GetCurrentLanguageName()`.
 
-With `translations.dll` installed, LanguageSwitcher reads UTF-8 FXT files
+With `translations.dll` installed, LanguageHub reads UTF-8 FXT files
 from active Mod Loader packages for frontend text, SCM help, and standard
 script menus. The highest mod priority
 wins for each key. Missing keys use the existing game and Mod Loader text.
